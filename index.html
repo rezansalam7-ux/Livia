@@ -242,6 +242,8 @@ li:active,.btn:active,.add:active,nav button:active,.chips button:active,.wd:act
       <label class="row"><span>دەنگی زەنگ</span><input id="setSound" type="checkbox"></label>
       <label class="row"><span>پیشاندانی وتەی ئینگلیزی</span><input id="setEn" type="checkbox"></label>
       <div class="row"><span>ئاگادارکردنەوەی ئامێر<br><small id="permTxt"></small></span><button class="btn mini" id="permBtn">چالاک بکە</button></div>
+      <button class="btn" id="icsBtn">📅 ناردنی زەنگەکان بۆ ڕۆژمێر</button>
+      <p class="note" style="margin-top:-4px">یەکەم 🔔 بۆ کارەکان دابنێ، پاشان ئەم دوگمەیە بدە. زەنگەکە هەموو ڕۆژێک دێت، تەنانەت ئەگەر ئەپەکە داخرابێت.</p>
       <button class="btn soft" id="resetDay">ئەم ڕۆژە ڕێک بخەرەوە</button>
       <button class="btn dng" id="wipe">سڕینەوەی هەموو زانیارییەکان</button>
       <p class="note">زانیارییەکانت تەنها لەسەر ئەم ئامێرە دەمێننەوە.</p>
@@ -284,8 +286,15 @@ function prog(ts){var dn=ts.filter(function(x){return x.d}).length;return [dn,ts
 function dateTxt(d){return days[d.getDay()]+"، "+ku(d.getDate())+"ی "+months[d.getMonth()]}
 function liHTML(x,n){return '<li class="'+(x.d?"done":"")+'" data-n="'+n+'" tabindex="0" role="checkbox" aria-checked="'+x.d+'"><span class="chk">✓</span><span class="ic">'+(x.im!=null?'<img src="'+ICONS[x.im]+'" alt="">':x.i)+'</span><span class="tx"><b>'+esc(x.t)+'</b><small>'+esc(x.m)+'</small></span><button class="ed" data-ed="'+n+'" aria-label="دەستکاری">✏️</button><button class="bell" data-bell="'+n+'" aria-label="زەنگ">'+(x.a?"🔔":"🔕")+'</button><button class="del" data-del="'+n+'" aria-label="سڕینەوە">✕</button></li>'}
 function fillList(ul,f){var h2=T().map(function(x,n){return (f==="todo"&&x.d)||(f==="done"&&!x.d)?"":liHTML(x,n)}).join("");ul.innerHTML=h2||'<li class="empty">هیچ کارێک نییە 🌸</li>'}
+function sortDay(ts){var mn=function(x){var t=timeOf(x.m);return t?t[0]*60+t[1]:1e5};ts.sort(function(a,b){return mn(a)-mn(b)})}
+function pad2(n){return ("0"+n).slice(-2)}
+function makeIcs(){var ts=T().filter(function(x){return x.a&&timeOf(x.m)});if(!ts.length){toast("سەرەتا 🔔 بۆ کارەکان دابنێ");return}
+  var d=day,st=new Date().toISOString().replace(/[-:]|\.\d{3}/g,""),L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Livia//KU","CALSCALE:GREGORIAN"];
+  ts.forEach(function(x,i){var t=timeOf(x.m),a=d.getFullYear()+pad2(d.getMonth()+1)+pad2(d.getDate()),e=new Date(d.getFullYear(),d.getMonth(),d.getDate(),t[0],t[1]+15);
+    L.push("BEGIN:VEVENT","UID:livia-"+Date.now()+"-"+i+"@livia","DTSTAMP:"+st,"DTSTART:"+a+"T"+pad2(t[0])+pad2(t[1])+"00","DTEND:"+e.getFullYear()+pad2(e.getMonth()+1)+pad2(e.getDate())+"T"+pad2(e.getHours())+pad2(e.getMinutes())+"00","RRULE:FREQ=DAILY","SUMMARY:"+x.t,"BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+x.t,"TRIGGER:PT0S","END:VALARM","END:VEVENT")});
+  L.push("END:VCALENDAR");var a2=document.createElement("a");a2.href="data:text/calendar;charset=utf-8,"+encodeURIComponent(L.join("\r\n"));a2.download="livia.ics";document.body.appendChild(a2);a2.click();a2.remove();toast("ڕۆژمێر دەکرێتەوە 📅",3000)}
 function render(){
-  var ts=T(),pr=prog(ts),hr=new Date().getHours();
+  var ts=T();sortDay(ts);var pr=prog(ts),hr=new Date().getHours();
   $("dateTxt").textContent="🌸 "+dateTxt(day);$("tdate").textContent="🌸 "+dateTxt(day);
   $("ring").style.setProperty("--p",pr[2]);$("pct").textContent=ku(pr[2])+"%";
   $("greet").textContent=(hr<12?"بەیانی باش":hr<17?"نیوەڕۆ باش":hr<21?"ئێوارە باش":"شەو باش")+" 🧡";
@@ -350,6 +359,7 @@ $("setName").onchange=function(){store.name=this.value.trim()||"Rezan";render()}
 $("setSound").onchange=function(){store.sound=this.checked;if(store.sound)beep();save()};
 $("setEn").onchange=function(){store.en=this.checked;render()};
 $("permBtn").onclick=function(){try{if(window.Notification){Notification.requestPermission().then(renderSet)}else toast("ئەم وێبگەڕە پشتگیری ناکات")}catch(e){toast("ئەم وێبگەڕە پشتگیری ناکات")}};
+$("icsBtn").onclick=makeIcs;
 $("resetDay").onclick=function(){T().forEach(function(x){x.d=false});render();toast("ئەم ڕۆژە ڕێک خرایەوە 🌿")};
 $("wipe").onclick=function(){var b=this;if(!wipeAsk){wipeAsk=1;b.textContent="دڵنیایت؟ دووبارە لێی بدە";setTimeout(function(){wipeAsk=0;b.textContent="سڕینەوەی هەموو زانیارییەکان"},3500);return}
   wipeAsk=0;b.textContent="سڕینەوەی هەموو زانیارییەکان";store.days={};store.needs=[];store.memo="";store.tpl=defTpl();store.name="Rezan";store.sound=true;store.en=true;render();renderSet();toast("هەموو زانیارییەکان سڕانەوە")};
